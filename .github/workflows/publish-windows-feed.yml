@@ -48,6 +48,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           OINK_RELEASE_TAG: ${{ inputs.release_tag }}
         run: python build-support/update/windows-published.py
+      # OinkCleanup.exe embeds /MANIFESTUAC:level='requireAdministrator'; it must be run elevated.
+      - name: Build OinkCleanup.exe
+        shell: bash
+        run: |
+          python tools/oink-cleanup/build.py "$RUNNER_TEMP/oink-cleanup"
+          cp "$RUNNER_TEMP/oink-cleanup/OinkCleanup.exe" release-input/
       - name: Additionally enforce Authenticode pins when configured
         run: ./packaging/windows/verify-update-pin.ps1 -Directory release-input
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

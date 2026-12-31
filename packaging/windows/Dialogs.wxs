@@ -83,7 +83,7 @@
         <Control Id="Heading" Type="Text" X="135" Y="20" Width="220" Height="45" Transparent="yes"
                  Text="!(loc.FatalErrorTitle)" />
         <Control Id="Description" Type="Text" X="135" Y="70" Width="220" Height="80" Transparent="yes"
-                 Text="!(loc.FatalErrorDescription1) !(loc.FatalErrorDescription2)" />
+                 Text="Administrator privileges are required. Right-click Setup, choose Run as administrator, and enter administrator credentials at the UAC prompt. Check the installer log if you already did this." />
         <Control Id="CleanupAddress" Type="Text" X="135" Y="155" Width="220" Height="24" Transparent="yes"
                  Text="$(var.CleanupUrl)" />
         <Control Id="Cleanup" Type="PushButton" X="135" Y="182" Width="160" Height="20" Text="Download Oink Cleanup">

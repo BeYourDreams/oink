@@ -417,6 +417,16 @@ class MsiContent(unittest.TestCase):
                 with self.subTest(mutation=mutation), self.assertRaises(RuntimeError):
                     C.verify_install_ui(changed)
 
+    def test_failure_dialog_explains_administrator_requirement(self):
+        dialogs = ET.parse(ROOT / 'packaging/windows/Dialogs.wxs')
+        self.assertIsNotNone(dialogs.find(".//{*}Show[@Dialog='OinkFailureDlg'][@OnExit='error']"))
+        description = dialogs.find(".//{*}Control[@Id='Description']")
+        self.assertIsNotNone(description)
+        text = description.get('Text', '')
+        self.assertIn('administrator privileges', text.lower())
+        self.assertIn('Run as administrator', text)
+        self.assertIn('UAC prompt', text)
+
     def test_start_menu_maps_to_removable_machine_product(self):
         with tempfile.TemporaryDirectory() as temp:
             _, _, tables = self.fixture(Path(temp))
