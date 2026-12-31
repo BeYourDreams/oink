@@ -352,6 +352,12 @@ def main():
     # The configuration is generated from the same identity as the MSI. Submit
     # only the MSI artifact, not the loose payload or intermediate build files.
     (a.output / 'signpath-artifact-configuration.xml').write_bytes(signpath_configuration())
+    from launcher import build as build_launcher
+    setup = build_launcher(a.output, msi, a.version, a.build)
+    setup_info = dict(name=setup.name, size=setup.stat().st_size, sha256=hashlib.sha256(setup.read_bytes()).hexdigest())
+    record['artifacts'].append(setup_info)
+    (a.output / 'release.json').write_text(json.dumps(record, indent=2) + '\n')
+    (a.output / 'SHA256SUMS').write_text(f'{digest(msi)}  {msi.name}\n{setup_info["sha256"]}  {setup.name}\n')
 
 
 if __name__ == '__main__':

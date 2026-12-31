@@ -51,6 +51,9 @@ class PublicRelease(unittest.TestCase):
             launch_smoke=dict(status='passed',signed=True,seconds=10),
             artifacts=[dict(name=name,size=f.stat().st_size,sha256=digest(f))])
         if platform == 'windows':
+            setup = path / name.replace('.msi', '-Setup.exe')
+            setup.write_bytes(b'launcher')
+            record['artifacts'].append(dict(name=setup.name, size=setup.stat().st_size, sha256=digest(setup)))
             (path / 'OinkCleanup.exe').write_bytes(b'standalone')
         if platform.startswith('macos'):
             archive = path / name.replace('.dmg', '.zip')
@@ -77,14 +80,14 @@ class PublicRelease(unittest.TestCase):
             finally:
                 os.chdir(previous)
             self.assertEqual({x.suffix for x in assets},{'.dmg','.zip','.msi','.exe','.json',''})
-            self.assertEqual(len(list((p/'final').iterdir())),8)
+            self.assertEqual(len(list((p/'final').iterdir())),9)
             self.assertIn(p/'final/OinkCleanup.exe', assets)
             self.assertIn(f"{digest(p/'final/OinkCleanup.exe')}  OinkCleanup.exe", (p/'final/SHA256SUMS').read_text())
             self.assertFalse((p/'final/update.json').exists())
             release=json.loads((p/'final/release.json').read_text())
             self.assertEqual({a['name'] for a in release['artifacts']},
                              {a.name for a in assets if a.suffix in ('.dmg','.zip','.msi','.exe')})
-            self.assertEqual(len(release['platforms']['windows']['artifacts']), 1)
+            self.assertEqual(len(release['platforms']['windows']['artifacts']), 2)
             (p/'download/windows/OinkCleanup.exe').write_bytes(b'changed')
             with self.assertRaisesRegex(ValueError, 'hash'):
                 R.assemble(p/'download',p/'bad',28,COMMIT)

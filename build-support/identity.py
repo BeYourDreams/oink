@@ -56,9 +56,9 @@ def signpath_configuration():
     child(child(directory, 'pe-file', path='OinkPasteMenu.dll'), 'authenticode-sign')
     child(child(directory, 'pe-file', path='OinkCredentialProvider.dll'), 'authenticode-sign')
     child(installer, 'authenticode-sign')
+    child(child(archive, 'pe-file', path=f"{IDENTITY['name']}-*-windows-x64-Setup.exe"), 'authenticode-sign')
     ET.indent(root)
     return ET.tostring(root, encoding='utf-8', xml_declaration=True) + b'\n'
-
 
 if __name__ == '__main__':
     (ROOT / '.signpath/artifact-configurations/windows-msi-v1.xml').write_bytes(signpath_configuration())

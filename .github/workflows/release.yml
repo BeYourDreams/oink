@@ -176,6 +176,7 @@ jobs:
         run: |
           ./packaging/windows/verify.ps1 -Directory "$env:RUNNER_TEMP/signed" -Record "$env:RUNNER_TEMP/distribution/release-windows.json" -ToolCache "$env:RUNNER_TEMP/package-tools"
           Copy-Item "$env:RUNNER_TEMP/signed/*.msi" "$env:RUNNER_TEMP/distribution/" -Force
+          Copy-Item "$env:RUNNER_TEMP/signed/*-Setup.exe" "$env:RUNNER_TEMP/distribution/" -Force
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package-${{ matrix.platform }}-${{ matrix.target }}-${{ inputs.sequence }}

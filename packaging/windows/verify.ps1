@@ -44,6 +44,14 @@ foreach ($name in $nativeNames) {
 $recordData = Get-Content -Raw -LiteralPath $Record | ConvertFrom-Json
 $recordData.signing = 'signpath-approved-authenticode-verified'
 $recordData.embedded_executables = $verifiedComponents
-$recordData.artifacts = @(@{ name=$msi.Name; size=$msi.Length; sha256=(Get-FileHash -Algorithm SHA256 -LiteralPath $msi.FullName).Hash.ToLowerInvariant() })
+$artifacts = @(@{ name=$msi.Name; size=$msi.Length; sha256=(Get-FileHash -Algorithm SHA256 -LiteralPath $msi.FullName).Hash.ToLowerInvariant() })
+$setup = @(Get-ChildItem -LiteralPath $Directory -Filter '*-Setup.exe')
+if ($setup.Count -ne 1) { throw 'Expected one signed setup EXE.' }
+$setupSignature = Get-AuthenticodeSignature -LiteralPath $setup[0].FullName
+if ($setupSignature.Status -ne 'Valid' -or -not $setupSignature.TimeStamperCertificate -or $setupSignature.SignerCertificate.Thumbprint -ne $signature.SignerCertificate.Thumbprint) {
+    throw 'Setup EXE signature, timestamp or signer mismatch.'
+}
+$artifacts += @{ name=$setup[0].Name; size=$setup[0].Length; sha256=(Get-FileHash -Algorithm SHA256 -LiteralPath $setup[0].FullName).Hash.ToLowerInvariant() }
+$recordData.artifacts = $artifacts
 $recordData | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8 -LiteralPath $Record
-"$($recordData.artifacts[0].sha256)  $($msi.Name)" | Set-Content -Encoding ascii -LiteralPath (Join-Path (Split-Path -Parent $Record) 'SHA256SUMS')
+($artifacts | ForEach-Object { "$($_.sha256)  $($_.name)" }) | Set-Content -Encoding ascii -LiteralPath (Join-Path (Split-Path -Parent $Record) 'SHA256SUMS')

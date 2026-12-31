@@ -19,7 +19,8 @@ class CredentialProviderTests(unittest.TestCase):
         images = {e.get('path') for e in root.iter() if e.tag.endswith('}pe-file')}
         self.assertIn('OinkCredentialProvider.dll', images)
         self.assertIn('OinkPasteMenu.dll', images)
-        self.assertEqual(sum(name.endswith('.exe') for name in images), 5)
+        self.assertEqual(sum(name.endswith('.exe') for name in images), 6)
+        self.assertIn('Oink-*-windows-x64-Setup.exe', images)
 
     def test_file_table_and_service_unregister(self):
         source = (ROOT / 'packaging/windows/Package.wxs').read_text()

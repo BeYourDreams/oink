@@ -76,11 +76,11 @@ def stage(packages, output, platform, build, commit):
         source = path.parent / artifact['name']
         if Path(artifact['name']).name != artifact['name'] or digest(source) != artifact['sha256'] or source.stat().st_size != artifact['size']:
             raise ValueError('package artifact hash/size mismatch')
-        if source.suffix in ('.dmg', '.msi', '.zip'):
+        if source.suffix in ('.dmg', '.msi', '.zip', '.exe'):
             shutil.copy2(source, output / source.name)
-    record['artifacts'] = [a for a in record['artifacts'] if Path(a['name']).suffix in ('.dmg', '.msi', '.zip')]
-    if sorted(Path(a['name']).suffix for a in record['artifacts']) != (['.dmg', '.zip'] if platform.startswith('macos') else ['.msi']):
-        raise ValueError('expected Mac DMG + Sparkle ZIP, or Windows MSI')
+    record['artifacts'] = [a for a in record['artifacts'] if Path(a['name']).suffix in ('.dmg', '.msi', '.zip', '.exe')]
+    if sorted(Path(a['name']).suffix for a in record['artifacts']) != (['.dmg', '.zip'] if platform.startswith('macos') else ['.exe', '.msi']):
+        raise ValueError('expected Mac DMG + Sparkle ZIP, or Windows MSI + setup EXE')
     if platform == 'windows':
         # Keep the update feed and optional MSI signing record MSI-only.
         record['cleanup'] = cleanup_asset(path.parent)
@@ -105,11 +105,13 @@ def assemble(downloads, output, build, commit):
             raise ValueError('platform architecture mismatch')
         if platform.startswith('macos') and not record.get('notarized'):
             raise ValueError('Mac notarization missing')
+        if platform == 'windows' and {Path(a['name']).suffix for a in record['artifacts']} == {suffix}:
+            raise ValueError('Windows setup EXE artifact required')
         if record['reporting'] != {'configured': True, 'report_sent': False, 'version': record['version'], 'build': build}:
             raise ValueError('reporting check missing')
-        expected = ['.dmg', '.zip'] if platform.startswith('macos') else [suffix]
+        expected = ['.dmg', '.zip'] if platform.startswith('macos') else ['.exe', suffix]
         if sorted(Path(a['name']).suffix for a in record['artifacts']) != expected:
-            raise ValueError('Mac DMG + ZIP and Windows MSI required')
+            raise ValueError('Mac DMG + ZIP and Windows MSI + setup EXE required')
         for a in record['artifacts']:
             source = path.parent / a['name']
             if Path(a['name']).name != a['name'] or digest(source) != a['sha256'] or source.stat().st_size != a['size']:
