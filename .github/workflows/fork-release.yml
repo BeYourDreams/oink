@@ -31,11 +31,17 @@ jobs:
         run: |
           set -euo pipefail
           api=https://api.github.com/repos/oinkvm/oink/releases
+          TAG="${TAG//[[:space:]]/}"
           if [ -n "$TAG" ]; then
-            curl -fsSL --ssl-no-revoke "$api/tags/$TAG" -o "$RUNNER_TEMP/upstream.json"
+            [[ "$TAG" == v* ]] || TAG="v$TAG"
+            url="$api/tags/$TAG"
           else
-            curl -fsSL --ssl-no-revoke "$api/latest" -o "$RUNNER_TEMP/upstream.json"
+            url="$api/latest"
           fi
+          curl -fsSL --ssl-no-revoke "$url" -o "$RUNNER_TEMP/upstream.json" || {
+            echo "::error::Upstream release query failed: $url"
+            exit 1
+          }
           python - "$RUNNER_TEMP/upstream.json" "$RUNNER_TEMP" >> "$GITHUB_OUTPUT" <<'PY'
           import hashlib, json, sys, urllib.request
           release_path, out = sys.argv[1], sys.argv[2]
@@ -58,17 +64,30 @@ jobs:
           print(f'setup=Oink-{version}-windows-x64-Setup.exe')
           PY
       - name: Build UAC setup EXE
-        shell: pwsh
+        shell: bash
         env:
           MSI: ${{ steps.upstream.outputs.msi }}
+          VERSION: ${{ steps.upstream.outputs.version }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          $dev = Join-Path $vs 'Common7/Tools/VsDevCmd.bat'
-          $msi = Join-Path $env:RUNNER_TEMP $env:MSI
-          $out = Join-Path $env:RUNNER_TEMP 'release'
-          cmd /d /c "`"$dev`" -arch=x64 >nul && python packaging/windows/launcher.py `"$out`" `"$msi`""
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          set -euo pipefail
+          python - "$MSI" "$VERSION" <<'PY'
+          import os, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0, 'packaging/windows')
+          from launcher import build
+          vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
+          location = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires',
+              'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], text=True).strip()
+          devcmd = Path(location) / 'Common7/Tools/VsDevCmd.bat'
+          environment = subprocess.check_output(f'cmd.exe /d /s /c ""{devcmd}" -arch=x64 >nul && set"', text=True)
+          for line in environment.splitlines():
+              key, separator, value = line.partition('=')
+              if separator and key:
+                  os.environ[key] = value
+          out = Path(os.environ['RUNNER_TEMP']) / 'release'
+          out.mkdir(exist_ok=True)
+          print(build(out, Path(os.environ['RUNNER_TEMP']) / sys.argv[1], sys.argv[2]))
+          PY
       - name: Publish draft release on this fork
         shell: bash
         env:
