@@ -6,12 +6,17 @@ on:
         description: Upstream oinkvm/oink release tag (blank = latest)
         required: false
         type: string
+  workflow_call:
+    inputs:
+      tag:
+        required: false
+        type: string
 concurrency:
   group: fork-release
   cancel-in-progress: false
 jobs:
   release:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'BeYourDreams/oink' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: github.repository == 'BeYourDreams/oink' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: windows-2022
     timeout-minutes: 30
     permissions:
@@ -100,4 +105,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/release-assets"
           cp "$RUNNER_TEMP/$MSI" "$RUNNER_TEMP/release-assets/"
           cp "$RUNNER_TEMP/release/$SETUP" "$RUNNER_TEMP/release-assets/"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists on the fork; skipping publish." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           gh release create "$TAG" --draft --title "Oink ${TAG#v}" --generate-notes "$RUNNER_TEMP/release-assets/"*

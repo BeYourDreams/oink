@@ -1,0 +1,43 @@
+name: Daily fork sync (check upstream release)
+on:
+  schedule:
+    - cron: '23 1 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fork-sync
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.repository == 'BeYourDreams/oink' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.compare.outputs.tag }}
+      changed: ${{ steps.compare.outputs.changed }}
+    steps:
+      - name: Compare upstream and fork releases
+        id: compare
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          upstream=$(curl -fsSL --retry 3 https://api.github.com/repos/oinkvm/oink/releases/latest)
+          tag=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])' <<<"$upstream")
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Fork already has upstream release $tag; nothing to do." >> "$GITHUB_STEP_SUMMARY"
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            echo "New upstream release $tag detected; triggering fork-release." >> "$GITHUB_STEP_SUMMARY"
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+  release:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    uses: ./.github/workflows/fork-release.yml
+    with:
+      tag: ${{ needs.check.outputs.tag }}
+    secrets: inherit
